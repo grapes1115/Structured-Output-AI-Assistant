@@ -1,0 +1,31 @@
+import unittest
+from evaluate import load, outcome, response_outcome
+from router import CATEGORIES, build_prompt, route
+
+class RouterTests(unittest.TestCase):
+    def test_dev_set(self):
+        rows = load("dev_set.json")
+        self.assertEqual({r["expected"] for r in rows}, set(CATEGORIES))
+        for r in rows:
+            with self.subTest(r["message"]):
+                self.assertEqual(outcome(route(r["message"])), r["expected"])
+
+    def test_invalid_inputs(self):
+        for r in load("invalid_inputs.json"):
+            self.assertEqual(outcome(route(r["input"])), r["expected"])
+
+    def test_invalid_responses(self):
+        for r in load("invalid_responses.json"):
+            self.assertEqual(response_outcome(r["raw"]), r["expected"])
+
+    def test_model_failure(self):
+        def down(prompt, message):
+            raise TimeoutError
+        self.assertEqual(route("fee receipt", model=down)["error"], "model_call_failed")
+
+    def test_prompts_include_message(self):
+        for v in ("v1", "v2"):
+            self.assertIn('"hello"', build_prompt("hello", v))
+
+if __name__ == "__main__":
+    unittest.main()
